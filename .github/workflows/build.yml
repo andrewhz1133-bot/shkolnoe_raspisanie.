@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          
+      - name: Build APK with Cordova
+        run: |
+          npm install -g cordova
+          cordova create myapp com.shkola.raspisanie ShkolaApp
+          cd myapp
+          
+          # Распаковываем архив с правильным названием
+          unzip -o ../shkolnoe_raspisanie.zip -d temp
+          
+          # Копируем всё из архива в папку www
+          cp -r temp/* www/
+          
+          # Если index.html лежит в подпапке, ищем его и копируем в корень www
+          if [ ! -f www/index.html ]; then
+            find temp -name "index.html" -exec cp {} www/ \;
+          fi
+          
+          cordova platform add android
+          cordova build android
+          
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shkola-APK
+          path: myapp/platforms/android/app/build/outputs/apk/debug/*.apk
